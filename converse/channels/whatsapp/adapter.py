@@ -200,11 +200,56 @@ class WhatsAppChannelAdapter(BaseChannelAdapter):
         nav_actions = [a for a in actions if not a.get("web_app_url") and not a.get("url")]
 
         # In WhatsApp Cloud API:
-        # A) If there is exactly 1 URL action (or an embedded URL in text):
+        # A) If there are navigation actions (>3) along with a URL action (e.g. Goal Selection / Service Hubs):
+        #    WhatsApp only allows up to 3 interactive reply buttons.
+        #    To ensure NO navigation options are truncated, render as a full WhatsApp Interactive List (up to 10 options)
+        #    with the URL cleanly appended to the body text.
+        if url_actions and len(nav_actions) > 3:
+            url_lines = []
+            for u_act in url_actions:
+                u_url = u_act.get("web_app_url") or u_act.get("url")
+                u_lbl = u_act.get("label") or "Open Portal"
+                url_lines.append(f"🔗 *{u_lbl}*:\n{u_url}")
+
+            body_with_links = text + "\n\n" + "\n\n".join(url_lines)
+
+            rows = []
+            seen_row_ids = set()
+            for idx, act in enumerate(nav_actions):
+                val = str(act.get("value") or act.get("label") or f"opt_{idx}")[:200]
+                if val in seen_row_ids:
+                    continue
+                seen_row_ids.add(val)
+                lbl = str(act.get("label") or act.get("value") or f"Option {idx+1}")[:24]
+                rows.append({
+                    "id": val,
+                    "title": lbl,
+                })
+                if len(rows) >= 10:
+                    break
+
+            return {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": str(to_phone),
+                "type": "interactive",
+                "interactive": {
+                    "type": "list",
+                    "body": {"text": body_with_links[:1024]},
+                    "action": {
+                        "button": "Select Option",
+                        "sections": [
+                            {
+                                "title": "Options",
+                                "rows": rows,
+                            }
+                        ],
+                    },
+                },
+            }
+
+        # B) If there is exactly 1 URL action (and <=3 secondary actions, or embedded SSO link):
         #    Format as a native CTA URL card with the CTA button, and bundle remaining reply actions as split-delivery nav buttons.
-        # B) If there are MULTIPLE URL actions (e.g. 2+ options in a consolidated hub):
-        #    WhatsApp CTA URL only supports 1 button. So we present the options crisp and clean:
-        #    The prompt includes the direct links, or interactive list / reply buttons let the user pick which section to open or navigate.
         if (len(url_actions) == 1 and not embedded_url) or (embedded_url and ("authenticate_sso" in embedded_url or "standalone=1" in embedded_url)):
             target_url = url_actions[0].get("web_app_url") or url_actions[0].get("url") if url_actions else embedded_url
             btn_display = (url_actions[0].get("label") or "🌐 Open Portal ↗")[:20] if url_actions else "🌐 Open Portal ↗"
