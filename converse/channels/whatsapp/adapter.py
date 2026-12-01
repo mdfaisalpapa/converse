@@ -220,11 +220,30 @@ class WhatsAppChannelAdapter(BaseChannelAdapter):
                 if val in seen_row_ids:
                     continue
                 seen_row_ids.add(val)
-                lbl = str(act.get("label") or act.get("value") or f"Option {idx+1}")[:24]
-                rows.append({
+                raw_lbl = str(act.get("label") or act.get("value") or f"Option {idx+1}").strip()
+                desc_text = str(act.get("description") or act.get("desc") or "").strip()
+
+                # If raw_lbl exceeds 24 chars and no description was provided,
+                # smartly split overflow into description so text is never truncated!
+                if len(raw_lbl) > 24 and not desc_text:
+                    title = raw_lbl[:24].rstrip()
+                    # If cut at word boundary
+                    last_space = title.rfind(" ")
+                    if last_space > 10:
+                        desc_text = raw_lbl[last_space:].strip()[:72]
+                        title = raw_lbl[:last_space].strip()
+                    else:
+                        desc_text = raw_lbl[24:].strip()[:72]
+                else:
+                    title = raw_lbl[:24]
+
+                row_item = {
                     "id": val,
-                    "title": lbl,
-                })
+                    "title": title,
+                }
+                if desc_text:
+                    row_item["description"] = desc_text[:72]
+                rows.append(row_item)
                 if len(rows) >= 10:
                     break
 
@@ -392,11 +411,29 @@ class WhatsAppChannelAdapter(BaseChannelAdapter):
                 if val in seen_row_ids:
                     continue
                 seen_row_ids.add(val)
-                lbl = str(act.get("label") or act.get("value") or f"Option {idx+1}")[:24]
-                rows.append({
+                raw_lbl = str(act.get("label") or act.get("value") or f"Option {idx+1}").strip()
+                desc_text = str(act.get("description") or act.get("desc") or "").strip()
+
+                # If raw_lbl exceeds 24 chars and no description was provided,
+                # smartly split overflow into description so text is never truncated!
+                if len(raw_lbl) > 24 and not desc_text:
+                    title = raw_lbl[:24].rstrip()
+                    last_space = title.rfind(" ")
+                    if last_space > 10:
+                        desc_text = raw_lbl[last_space:].strip()[:72]
+                        title = raw_lbl[:last_space].strip()
+                    else:
+                        desc_text = raw_lbl[24:].strip()[:72]
+                else:
+                    title = raw_lbl[:24]
+
+                row_item = {
                     "id": val,
-                    "title": lbl,
-                })
+                    "title": title,
+                }
+                if desc_text:
+                    row_item["description"] = desc_text[:72]
+                rows.append(row_item)
                 if len(rows) >= 10:
                     break
             return {
